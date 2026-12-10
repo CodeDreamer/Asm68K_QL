@@ -383,7 +383,10 @@ int asmMacro(int size, char *label, char *arg, int *errorPtr)
     } else if(!(stricmp(token[1], "IFARG"))) {  // if IFARG opcode
       if (token[0] != empty)                    // if label present
         NEWERROR(*errorPtr, LABEL_ERROR);
-      if (token[2] == empty) {                  // if IFARG argument missing
+      condPush();                               // open conditional, for ELSE checking
+      if (skipCond) {                           // already skipping: just nest
+        nestLevel++;
+      } else if (token[2] == empty) {           // if IFARG argument missing
         NEWERROR(*errorPtr, INVALID_ARG);
       } else {
           exprVal expr;

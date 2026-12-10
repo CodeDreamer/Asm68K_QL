@@ -208,6 +208,15 @@ int printError(FILE *outFile, int errorCode, int lineNum)
     case REPT_INVALID_LINE:
       sprintf(buffer, "ERROR: Not allowed inside a REPT block\n");
       break;
+    case ELSE_NO_IF:
+      sprintf(buffer, "ERROR: ELSE without IF\n");
+      break;
+    case DUPLICATE_ELSE:
+      sprintf(buffer, "ERROR: More than one ELSE for the same IF\n");
+      break;
+    case NO_COMPARISON:
+      sprintf(buffer, "ERROR: Comparison operators are not supported, use IFEQ/IFNE/IFLT/IFLE/IFGT/IFGE (e.g. IFGT X-3 for X > 3)\n");
+      break;
     case BAD_BITFIELD:
       sprintf(buffer, "ERROR: Invalid bitfield\n");
       break;

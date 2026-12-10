@@ -23,6 +23,7 @@ int	processFile(void);
 int	assemble(char *, int *);
 
 char	*readSourceLine(char *line, FILE *f);
+void	condPush();
 
 int     createCode(char *, int *);
 

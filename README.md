@@ -27,6 +27,9 @@ Changes compared to the original Easy68K-derived code:
 - Added SIZE directive to specify data space for the QL executable.
 - Code is now relocatable by default (use `org` to switch to absolute addressing).
 - Added Devpac-style `REPT count` ... `ENDR` to repeat a block of lines. Blocks can be nested and used inside macros. The count must be defined before the REPT.
+- Added `ELSE` for the conditional-assembly directives (IFEQ, IFNE, IFLT, IFLE, IFGT, IFGE, IFC, IFNC and IFARG): `IFxx` ... `ELSE` ... `ENDC`.
+- Added `IF` as a synonym for `IFNE`, and `ENDIF` as a synonym for `ENDC`.  
+  Expressions have no comparison operators (`<<` and `>>` are shifts), so `IF X = 3` or `IF X > 3` is an error: use `IFEQ X-3` or `IFGT X-3`.
 - Removed Easy68K's structured-code statements (IF/ELSE/ENDI, WHILE, REPEAT/UNTIL, FOR, DBLOOP).
 
 ## Poor-man linking

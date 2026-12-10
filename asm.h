@@ -78,6 +78,9 @@ void REMOVECR(char *line);
 #define REPT_NO_ENDR         0x40C
 #define ENDR_NO_REPT         0x40D
 #define REPT_INVALID_LINE    0x40E
+#define ELSE_NO_IF           0x40F
+#define DUPLICATE_ELSE       0x410
+#define NO_COMPARISON        0x411
 #define LABEL_ERROR          0x414
 #define BAD_BITFIELD         0x417
 #define ILLEGAL_SYMBOL       0x418

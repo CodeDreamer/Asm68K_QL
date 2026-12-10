@@ -138,6 +138,22 @@ char *token[MAXT];              // pointers to tokens
 char tokens[MAX_SIZE];          // place tokens here
 char *tokenEnd[MAXT];           // where tokens end in source line
 int nestLevel = 0;              // nesting level of conditional directives
+static std::vector<bool> ifElseSeen;    // one entry per open IFxx: true once its ELSE was seen
+
+// Record a new open IFxx (or IFARG) for ELSE checking
+void condPush()
+{
+  ifElseSeen.push_back(false);
+}
+
+static bool isIfOpcode(const char *op)
+{
+  static const char *ifs[] = { "IF", "IFC", "IFNC", "IFEQ", "IFNE", "IFLT", "IFLE", "IFGT", "IFGE" };
+  for (size_t i = 0; i < sizeof(ifs)/sizeof(ifs[0]); i++)
+    if (!stricmp(op, ifs[i]))
+      return true;
+  return false;
+}
 
 extern bool mapROM;             // memory map flags
 extern bool mapRead;
@@ -399,6 +415,7 @@ int processFile()
       errorCount = warningCount = 0;
       skipCond = false;             // true conditionally skips lines in code
       nestLevel = 0;                // nesting level of conditional directives
+      ifElseSeen.clear();
       lineTooLong = false;
       resetRept();
       while(!endFlag && readSourceLine(line, inFile)) {
@@ -452,13 +469,49 @@ int processFile()
 // value can be used; otherwise the error is reported and the condition is
 // treated as true. Forward references are rejected, as pass 1 can't know
 // their value and both passes must assemble the same lines.
-static bool evalCondition(char *op, int *value, int *errorPtr)
+// The expression evaluator has no comparison operators: <<, >> are shifts,
+// and anything after the operand and a space is a comment. Detect attempts
+// at comparisons, so "IF X = 3" doesn't silently test X alone.
+static bool isComparison(const char *p)
+{
+  return *p == '=' || (*p == '!' && p[1] == '=') ||
+         ((*p == '<' || *p == '>') && p[1] != *p);
+}
+
+static bool hasComparison(const char *op, const char *rest)
+{
+  bool quoted = false;
+  for (const char *p = op; *p; p++) {
+    if (*p == '\'')
+      quoted = !quoted;
+    else if (!quoted) {
+      if ((*p == '<' || *p == '>') && p[1] == *p)
+        p++;                            // << or >> shift
+      else if (isComparison(p))
+        return true;
+    }
+  }
+  if (rest) {                           // e.g. "IF X = 3": "= 3" would be a comment
+    while (*rest == ' ' || *rest == '\t')
+      rest++;
+    if (isComparison(rest))
+      return true;
+  }
+  return false;
+}
+
+static bool evalCondition(char *op, const char *rest, int *value, int *errorPtr)
 {
   exprVal expr;
   bool backRef;
   int error = OK;
 
   expr.value = 0;
+  if (hasComparison(op, rest)) {
+    NEWERROR(*errorPtr, NO_COMPARISON);
+    *value = 0;
+    return false;
+  }
   eval(op, &expr, &backRef, &error);
   if (error < SEVERE && !backRef)
     NEWERROR(error, INV_FORWARD_REF);
@@ -563,6 +616,9 @@ int assemble(char *line, int *errorPtr)
       NEWERROR(*errorPtr, REPT_NO_ENDR);
     }
 
+    if (!reptCollecting && isIfOpcode(token[1]))
+      condPush();                           // every IFxx, assembled or skipped
+
     // ----- collecting the lines of a REPT block -----
     if (reptCollecting) {
       if (reptInMacroDef) {                 // skipping a MACRO definition
@@ -607,7 +663,7 @@ int assemble(char *line, int *errorPtr)
         reptCount = 0;
         if (token[2] == empty) {            // if count missing
           NEWERROR(*errorPtr, INVALID_ARG);
-        } else if (evalCondition(token[2], &value, errorPtr)) {
+        } else if (evalCondition(token[2], tokenEnd[2], &value, errorPtr)) {
           if (value < 0)
             NEWERROR(*errorPtr, INVALID_ARG);
           else
@@ -669,7 +725,7 @@ int assemble(char *line, int *errorPtr)
         if (token[2] == empty) {                // if argument missing
           NEWERROR(*errorPtr, INVALID_ARG);
         } else {
-          if (evalCondition(token[2], &value, errorPtr) && value != 0) { // if not condition
+          if (evalCondition(token[2], tokenEnd[2], &value, errorPtr) && value != 0) { // if not condition
             skipCond = true;                    // conditionally skip lines
             nestLevel++;                        // nest level of skip
           }
@@ -678,7 +734,8 @@ int assemble(char *line, int *errorPtr)
       }
 
     // ----- IFNE -----
-    } else if(!(stricmp(token[1], "IFNE"))) {  // if IFNE opcode
+    } else if(!(stricmp(token[1], "IFNE")) ||  // if IFNE opcode
+              !(stricmp(token[1], "IF"))) {    //   or IF, its synonym
       if (token[0] != empty)                  // if label present
         NEWERROR(*errorPtr, LABEL_ERROR);
       if (skipCond)
@@ -687,7 +744,7 @@ int assemble(char *line, int *errorPtr)
         if (token[2] == empty) {                // if argument missing
           NEWERROR(*errorPtr, INVALID_ARG);
         } else {
-          if (evalCondition(token[2], &value, errorPtr) && value == 0) { // if not condition
+          if (evalCondition(token[2], tokenEnd[2], &value, errorPtr) && value == 0) { // if not condition
             skipCond = true;                    // skip lines in macro
             nestLevel++;                        // nest level of skip
           }
@@ -705,7 +762,7 @@ int assemble(char *line, int *errorPtr)
         if (token[2] == empty) {                // if argument missing
           NEWERROR(*errorPtr, INVALID_ARG);
         } else {
-          if (evalCondition(token[2], &value, errorPtr) && value >= 0) { // if not condition
+          if (evalCondition(token[2], tokenEnd[2], &value, errorPtr) && value >= 0) { // if not condition
             skipCond = true;                    // conditionally skip lines
             nestLevel++;                        // nest level of skip
           }
@@ -723,7 +780,7 @@ int assemble(char *line, int *errorPtr)
         if (token[2] == empty) {                // if argument missing
           NEWERROR(*errorPtr, INVALID_ARG);
         } else {
-          if (evalCondition(token[2], &value, errorPtr) && value > 0) { // if not condition
+          if (evalCondition(token[2], tokenEnd[2], &value, errorPtr) && value > 0) { // if not condition
             skipCond = true;                    // conditionally skip lines
             nestLevel++;                        // nest level of skip
           }
@@ -741,7 +798,7 @@ int assemble(char *line, int *errorPtr)
         if (token[2] == empty) {                // if argument missing
           NEWERROR(*errorPtr, INVALID_ARG);
         } else {
-          if (evalCondition(token[2], &value, errorPtr) && value <= 0) { // if not condition
+          if (evalCondition(token[2], tokenEnd[2], &value, errorPtr) && value <= 0) { // if not condition
             skipCond = true;                    // conditionally skip lines
             nestLevel++;                        // nest level of skip
           }
@@ -759,7 +816,7 @@ int assemble(char *line, int *errorPtr)
         if (token[2] == empty) {                // if argument missing
           NEWERROR(*errorPtr, INVALID_ARG);
         } else {
-          if (evalCondition(token[2], &value, errorPtr) && value < 0) {  // if not condition
+          if (evalCondition(token[2], tokenEnd[2], &value, errorPtr) && value < 0) {  // if not condition
             skipCond = true;                    // conditionally skip lines
             nestLevel++;                        // nest level of skip
           }
@@ -767,10 +824,34 @@ int assemble(char *line, int *errorPtr)
         printCond = true;
       }
 
-    // ----- ENDC -----
-    } else if(!(stricmp(token[1], "ENDC"))) {  // if ENDC opcode
+    // ----- ELSE -----
+    } else if(!(stricmp(token[1], "ELSE"))) {  // if ELSE opcode
       if (token[0] != empty)                  // if label present
         NEWERROR(*errorPtr, LABEL_ERROR);
+      if (ifElseSeen.empty())
+        NEWERROR(*errorPtr, ELSE_NO_IF);
+      else if (ifElseSeen.back())
+        NEWERROR(*errorPtr, DUPLICATE_ELSE);
+      else {
+        ifElseSeen.back() = true;
+        if (!skipCond) {                      // IF part was assembled: skip the ELSE part
+          skipCond = true;
+          nestLevel = 1;
+          printCond = true;
+        } else if (nestLevel == 1) {          // IF part was skipped: assemble the ELSE part
+          skipCond = false;
+          nestLevel = 0;
+          printCond = true;
+        }                                     // else inside an outer skipped block: stay skipped
+      }
+
+    // ----- ENDC -----
+    } else if(!(stricmp(token[1], "ENDC")) ||  // if ENDC opcode
+              !(stricmp(token[1], "ENDIF"))) { //   or ENDIF, its synonym
+      if (token[0] != empty)                  // if label present
+        NEWERROR(*errorPtr, LABEL_ERROR);
+      if (!ifElseSeen.empty())
+        ifElseSeen.pop_back();
       if (nestLevel > 0)
         nestLevel--;                          // decrease nesting level
       if (nestLevel == 0) {
