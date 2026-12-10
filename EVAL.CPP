@@ -352,23 +352,8 @@ char* evalNumber(char* p, exprVal* numberPtr, bool* refPtr, int* errorPtr)
 				}
 			else {
 				/* Otherwise return an error */
-				if (pass2) {
-					if ((strncmp(name, ".0", 2)) == 0) {
-						NEWERROR(*errorPtr, ENDI_EXPECTED);
-					}
-					else if ((strncmp(name, ".1", 2)) == 0) {
-						NEWERROR(*errorPtr, ENDW_EXPECTED);
-					}
-					else if ((strncmp(name, ".2", 2)) == 0) {
-						NEWERROR(*errorPtr, ENDF_EXPECTED);
-					}
-					else if ((strncmp(name, ".3", 2)) == 0) {
-						NEWERROR(*errorPtr, REPEAT_EXPECTED);
-					}
-					else {
-						NEWERROR(*errorPtr, UNDEFINED);
-					}
-				}
+				if (pass2)
+					NEWERROR(*errorPtr, UNDEFINED);
 				else
 					NEWERROR(*errorPtr, INCOMPLETE);
 				numberPtr->value = 0;

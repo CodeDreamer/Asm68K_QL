@@ -789,7 +789,6 @@ instruction instTable[] = { // RA added (char *) to suppress warning: ISO C++ fo
 	{ "DBHS", dbccfl, flavorCount(dbccfl), true, NULL },
 	{ "DBLE", dblefl, flavorCount(dblefl), true, NULL },
 	{ "DBLO", dbcsfl, flavorCount(dbcsfl), true, NULL },
-        { "DBLOOP", NULL, 0, false, asmStructure },
 	{ "DBLS", dblsfl, flavorCount(dblsfl), true, NULL },
 	{ "DBLT", dbltfl, flavorCount(dbltfl), true, NULL },
 	{ "DBMI", dbmifl, flavorCount(dbmifl), true, NULL },
@@ -804,20 +803,13 @@ instruction instTable[] = { // RA added (char *) to suppress warning: ISO C++ fo
 	{ "DIVS", divsfl, flavorCount(divsfl), true, NULL },
 	{ "DIVU", divufl, flavorCount(divufl), true, NULL },
 	{ "DS", NULL, 0, false, ds },
-        { "ELSE", NULL, 0, false, asmStructure },
 	{ "END", NULL, 0, false, funct_end },
-        { "ENDF", NULL, 0, false, asmStructure },
-        { "ENDF", NULL, 0, false, asmStructure },
-        { "ENDI", NULL, 0, false, asmStructure },
-        { "ENDW", NULL, 0, false, asmStructure },
 	{ "EOR", eorfl, flavorCount(eorfl), true, NULL },
 	{ "EORI", eorifl, flavorCount(eorifl), true, NULL },
 	{ "EQU", NULL, 0, false, equ },
 	{ "EXG", exgfl, flavorCount(exgfl), true, NULL },
 	{ "EXT", extfl, flavorCount(extfl), true, NULL },
         { "FAIL", NULL, 0, false, failError },
-        { "FOR", NULL, 0, false, asmStructure },
-        { "IF", NULL, 0, false, asmStructure },
 	{ "ILLEGAL", illegalfl, flavorCount(illegalfl), true, NULL },
         { "INCBIN", NULL, 0, false, incbin },
         { "INCLUDE", NULL, 0, false, include },
@@ -853,7 +845,6 @@ instruction instTable[] = { // RA added (char *) to suppress warning: ISO C++ fo
 	{ "PAGE", NULL, 0, false, page },
 	{ "PEA", peafl, flavorCount(peafl), true, NULL },
 	{ "REG", NULL, 0, false, reg },
-        { "REPEAT", NULL, 0, false, asmStructure },
 	{ "RESET", resetfl, flavorCount(resetfl), true, NULL },
 	{ "ROL", rolfl, flavorCount(rolfl), true, NULL },
 	{ "ROR", rorfl, flavorCount(rorfl), true, NULL },
@@ -897,10 +888,7 @@ instruction instTable[] = { // RA added (char *) to suppress warning: ISO C++ fo
 	{ "TRAP", trapfl, flavorCount(trapfl), true, NULL },
 	{ "TRAPV", trapvfl, flavorCount(trapvfl), true, NULL },
 	{ "TST", tstfl, flavorCount(tstfl), true, NULL },
-        { "UNLESS", NULL, 0, false, asmStructure },
-	{ "UNLK", unlkfl, flavorCount(unlkfl), true, NULL },
-        { "UNTIL", NULL, 0, false, asmStructure },
-        { "WHILE", NULL, 0, false, asmStructure }
+	{ "UNLK", unlkfl, flavorCount(unlkfl), true, NULL }
        };
 
 

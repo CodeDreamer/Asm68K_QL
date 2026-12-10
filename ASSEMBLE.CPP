@@ -83,6 +83,7 @@
 // include "textS.h"
 // include "editorOptions.h"
 #include <fcntl.h>
+#include <vector>
 //#include <unistd.h>
 
 
@@ -116,7 +117,7 @@ extern bool BITflag;            // True to assemble bitfield instructions
 extern char lineIdent[];        // "mmm" used to identify macro in listing
 //extern char arguments[MAX_ARGS][ARG_SIZE+1];    // macro arguments
 
-extern bool CREflag, MEXflag, SEXflag;   // assembler directive flags
+extern bool CREflag, MEXflag;   // assembler directive flags
 extern bool noENDM;             // set true if no ENDM in macro
 extern int macroNestLevel;      // count nested macro calls
 extern char buffer[256];  //ck used to form messages for display in windows
@@ -125,12 +126,6 @@ extern char globalLabel[SIGCHARS+1];
 extern int includeNestLevel;    // count nested include directives
 extern char includeFile[256];  // name of current include file
 extern bool includedFileError; // true if include error message displayed
-
-extern unsigned int stcLabelI;  // structured if label number
-extern unsigned int stcLabelW;  // structured while label number
-extern unsigned int stcLabelR;  // structured repeat label number
-extern unsigned int stcLabelF;  // structured for label number
-extern unsigned int stcLabelD;  // structured dbloop label number
 
 bool skipList;                  // true to skip listing line
 bool skipCond;                  // true conditionally skips lines
@@ -150,12 +145,6 @@ extern bool mapProtected;
 extern bool mapInvalid;
 extern bool isRelative;
 
-// RA extern stack<int,vector<int> > stcStack;
-extern std::stack<int> stcStack;
-// RA extern stack<char, vector<char> > dbStack;
-extern std::stack<char> dbStack;
-// RA extern stack<String, vector<String> > forStack;
-extern std::stack<string> forStack;
 
 //--- added by RA --------------------------------------------
 #ifndef ChangeFileExt
@@ -267,7 +256,7 @@ int assembleFile(char fileName[], char tempName[], AnsiString workName)
     fclose(inFile);
     fclose(tmpFile);
     finishList();
-    if (optCRE) {
+    if (CREflag) {                // --no-symbols / OPT CRE control the symbol table output
         outName = ChangeFileExt(workName, ".sym");
         writeSym(outName.c_str());
     }
@@ -278,13 +267,6 @@ int assembleFile(char fileName[], char tempName[], AnsiString workName)
 
     clearSymbols();               //ck clear symbol table memory
 
-    // clear stacks used in structured assembly
-    while(stcStack.empty() == false)
-      stcStack.pop();
-    while(dbStack.empty() == false)
-      dbStack.pop();
-    while(forStack.empty() == false)
-      forStack.pop();
 
 //    // minimize message area if no errors or warnings
 //    if (warningCount == 0 && errorCount == 0) {
@@ -352,6 +334,34 @@ char *skipSpace(char *p)
   }
 }
 
+// ----- REPT / ENDR (Devpac style) -----
+// "REPT count" ... "ENDR" assembles the enclosed lines count times.
+// The lines are collected as they reach assemble(), whether they come from
+// the source file, an include file or a macro expansion (so macro parameters
+// are already substituted). When the matching ENDR arrives they are assembled
+// count times. A nested REPT is collected as part of the outer block and
+// expands when the outer block is replayed. The count must be known in pass 1.
+struct ReptLine {
+  string text;
+  int lineNum;
+};
+static bool reptCollecting;             // true while collecting a REPT block
+static bool reptInMacroDef;             // true while skipping a MACRO definition in the block
+static int reptDepth;                   // REPT nesting within the block being collected
+static int reptCount;                   // repetitions of the block being collected
+static int reptLineNum;                 // line number of the REPT
+static int reptMacroLevel;              // macroNestLevel at the REPT
+static std::vector<ReptLine> reptLines; // lines of the block being collected
+int reptReplayLevel;                    // > 0 while a REPT block is being assembled
+
+static void resetRept()
+{
+  reptCollecting = false;
+  reptInMacroDef = false;
+  reptLines.clear();
+  reptReplayLevel = 0;
+}
+
 // continue assembly process by reading source file and sending each
 // line to assemble()
 // does 2 passes from here
@@ -373,12 +383,6 @@ int processFile()
     for (pass = 0; pass < 2; pass++) {
       globalLabel[0] = '\0';    // for local labels
       labelNum = 0;             // macro label \@ number
-      // evalNumber() contains error code that depends on the range of these numbers
-      stcLabelI = 0x00000000;   // structured if label number
-      stcLabelW = 0x10000000;   // structured while label number
-      stcLabelF = 0x20000000;   // structured for label number
-      stcLabelR = 0x30000000;   // structured repeat label number
-      stcLabelD = 0x40000000;   // structured dbloop label number
       includeNestLevel = 0;     // count nested include directives
       includeFile[0] = '\0';    // name of current include file
 
@@ -396,6 +400,7 @@ int processFile()
       skipCond = false;             // true conditionally skips lines in code
       nestLevel = 0;                // nesting level of conditional directives
       lineTooLong = false;
+      resetRept();
       while(!endFlag && readSourceLine(line, inFile)) {
 
         // RA - not sure I still need this.
@@ -411,6 +416,13 @@ int processFile()
         assemble(line, &error);      // assemble one line of code
 
         lineNum++;
+      }
+      if (reptCollecting) {     // REPT block still open at the end of the source
+        if (pass2) {
+          errorCount++;
+          printError(listFile, REPT_NO_ENDR, reptLineNum);
+        }
+        resetRept();
       }
       if (!pass2) {
         pass2 = true;
@@ -455,9 +467,40 @@ static bool evalCondition(char *op, int *value, int *errorPtr)
   return error < ERRORN;
 }
 
+// Assemble the collected REPT block reptCount times
+static void replayRept()
+{
+  std::vector<ReptLine> lines;
+  lines.swap(reptLines);                // a nested REPT reuses reptLines
+  int count = reptCount;
+  int savedLineNum = lineNum;
+  bool savedSkipList = skipList;        // e.g. REPT inside a macro with MEX off
+
+  reptReplayLevel++;
+  for (int n = 0; n < count && !endFlag; n++) {
+    for (size_t i = 0; i < lines.size() && !endFlag; i++) {
+      int error = OK;
+      strncpy(line, lines[i].text.c_str(), 255);
+      line[255] = '\0';
+      lineNum = lines[i].lineNum;       // report errors at the line in the block
+      continuation = false;
+      skipList = savedSkipList || !MEXflag;     // list expansions only with MEX
+      printCond = false;
+      skipCreateCode = false;
+      assemble(line, &error);
+    }
+  }
+  reptReplayLevel--;
+
+  lineNum = savedLineNum;
+  skipList = savedSkipList;
+}
+
 // Conditionally Assemble one line of code
 int assemble(char *line, int *errorPtr)
 {
+  bool reptReplay = false;        // true when this line is the ENDR that completes a block
+
   int value;                      // IFxx operand value
   char capLine[256];
   char *p;
@@ -511,8 +554,81 @@ int assemble(char *line, int *errorPtr)
 
     // DEBUG //fprintf(listFile,"tokens 0 1 2 3  :::(%s):: :::(%s)::: :::(%s)::: :::(%s):::\n",token[0], token[1], token[2], token[3]); //RA debug
    
+    // A macro holding an unfinished REPT block ends: drop the block
+    if (reptCollecting && macroNestLevel > 0 && macroNestLevel == reptMacroLevel &&
+        (!stricmp(token[1], "ENDM") || !stricmp(token[1], "MEXIT"))) {
+      reptCollecting = false;
+      reptInMacroDef = false;
+      reptLines.clear();
+      NEWERROR(*errorPtr, REPT_NO_ENDR);
+    }
+
+    // ----- collecting the lines of a REPT block -----
+    if (reptCollecting) {
+      if (reptInMacroDef) {                 // skipping a MACRO definition
+        if (!stricmp(token[1], "ENDM"))
+          reptInMacroDef = false;
+      } else if (!stricmp(token[1], "MACRO")) {
+        // a macro definition reads its body from the source file, which
+        // can't work when the block is replayed
+        NEWERROR(*errorPtr, REPT_INVALID_LINE);
+        reptInMacroDef = true;
+      } else {
+        if (!stricmp(token[1], "REPT"))
+          reptDepth++;
+        else if (!stricmp(token[1], "ENDR"))
+          reptDepth--;
+
+        if (reptDepth > 0) {
+          ReptLine l;
+          l.text = line;
+          l.lineNum = lineNum;
+          reptLines.push_back(l);
+        } else {                            // the ENDR of this block
+          if (token[0] != empty)
+            NEWERROR(*errorPtr, LABEL_ERROR);
+          reptCollecting = false;
+          reptReplay = true;                // assemble the block after listing ENDR
+        }
+      }
+
+    // ----- REPT -----
+    } else if(!(stricmp(token[1], "REPT"))) {
+      if (!skipCond) {
+        if (token[0] != empty) {            // a label marks the start of the block
+          char label[SIGCHARS+1];
+          strncpy(label, token[0], SIGCHARS);
+          label[SIGCHARS] = '\0';
+          size_t n = strlen(label);
+          if (n && label[n-1] == ':')
+            label[n-1] = '\0';
+          define(label, LocExpr(), pass2, true, errorPtr);
+        }
+        reptCount = 0;
+        if (token[2] == empty) {            // if count missing
+          NEWERROR(*errorPtr, INVALID_ARG);
+        } else if (evalCondition(token[2], &value, errorPtr)) {
+          if (value < 0)
+            NEWERROR(*errorPtr, INVALID_ARG);
+          else
+            reptCount = value;
+        }
+        // collect the block even if the count is bad, so its lines are skipped
+        reptCollecting = true;
+        reptInMacroDef = false;
+        reptDepth = 1;
+        reptLineNum = lineNum;
+        reptMacroLevel = macroNestLevel;
+        reptLines.clear();
+      }
+
+    // ----- ENDR -----
+    } else if(!(stricmp(token[1], "ENDR"))) {
+      if (!skipCond)
+        NEWERROR(*errorPtr, ENDR_NO_REPT);
+
     // ----- IFC -----
-    if(!(stricmp(token[1], "IFC"))) {       // if IFC opcode
+    } else if(!(stricmp(token[1], "IFC"))) {       // if IFC opcode
       if (token[0] != empty)                // if label present
         NEWERROR(*errorPtr, LABEL_ERROR);
       if (skipCond)
@@ -681,6 +797,9 @@ int assemble(char *line, int *errorPtr)
       } else if ( (listFlag && (!skipCond && !skipList)) || *errorPtr > WARNING)
         listLine(line, lineIdent);
     }
+
+    if (reptReplay)
+      replayRept();
 
   }
   catch( ... ) {
@@ -1027,7 +1146,6 @@ void help(void)
                    "--warnings           default: show warnings in listing file\n"
                    "--symbols            add symbol table to listing file\n"
                    "--macroexpand        expand macros in listing file\n"
-                   "--structureexpand    expand structures in code listing file\n"
                    "--expandconstants    expand constants in listing file\n"
                    "\n");
 }
@@ -1047,7 +1165,6 @@ int main(int argc, char *argv[])
   BITflag  = true;           // True to assemble bitfield instructions
   CREflag  = true;           // true adds symbol table to listing
   MEXflag  = false;          // true expands macro calls in listing
-  SEXflag  = false;          // true expands structured code in listing
   WARflag  = true;           // true shows Warnings during assembly
   optimize = true;
 
@@ -1065,7 +1182,6 @@ int main(int argc, char *argv[])
           if (strncmp(argv[i],"--bitfields",32 )==0)          {BITflag  = true;  continue;}
           if (strncmp(argv[i],"--symbols",32 )==0)            {CREflag  = true;  continue;}
           if (strncmp(argv[i],"--macroexpand",32 )==0)        {MEXflag  = true;  continue;}
-          if (strncmp(argv[i],"--structureexpan",32 )==0)     {SEXflag  = true;  continue;}
           if (strncmp(argv[i],"--warnings",32 )==0)           {WARflag  = true;  continue;}
 
           if (strncmp(argv[i],"--no-list",32)==0)             {listFlag = false; continue;}
@@ -1074,7 +1190,6 @@ int main(int argc, char *argv[])
           if (strncmp(argv[i],"--no-bitfields",32 )==0)       {BITflag  = false; continue;}
           if (strncmp(argv[i],"--no-symbols",32 )==0)         {CREflag  = false; continue;}
           if (strncmp(argv[i],"--no-macroexpand",32 )==0)     {MEXflag  = false; continue;}
-          if (strncmp(argv[i],"--no-structureexpand",32 )==0) {SEXflag  = false; continue;}
           if (strncmp(argv[i],"--no-warnings",32 )==0)        {WARflag  = false; continue;}
           if (strncmp(argv[i], "--noopt", 32) == 0)           {optimize = false; continue;}
 

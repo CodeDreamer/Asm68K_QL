@@ -164,8 +164,6 @@ int     macro(int, char *, char *, int *);      //ck
 
 int     asmMacro(int, char *, char *, int *);   //ck
 
-int     asmStructure(int, char *, char *, int *);  //ck
-
 int     tokenize(char* , char*, char*[], char*);  //ck
 
 int     optCRE();                               //ck

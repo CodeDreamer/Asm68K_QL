@@ -63,7 +63,6 @@ bool CEXflag  = true;	        // True is Constants are to be EXpanded
 bool BITflag  = false;           // True to assemble bitfield instructions
 bool CREflag  = true;           // true adds symbol table to listing
 bool MEXflag  = true;           // true expands macro calls in listing
-bool SEXflag  = true;           // true expands structured code in listing
 bool WARflag  = true;           // true shows Warnings during assembly
 bool noFileName;        // true indicates no name for current source file
 bool optimize = true;			// true enables optimizations
@@ -82,13 +81,6 @@ tabTypes tabType;
 //FontStyle errorStyle;
 //FontStyle textStyle;
 //TColor backColor;
-
-// Sturctured Assembly
-unsigned int stcLabelI;  // structured if label number
-unsigned int stcLabelW;  // structured while label number
-unsigned int stcLabelR;  // structured repeat label number
-unsigned int stcLabelF;  // structured for label number
-unsigned int stcLabelD;  // structured dbloop label number
 
 // Memory map
 bool mapROM;

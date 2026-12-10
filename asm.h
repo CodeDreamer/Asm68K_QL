@@ -42,7 +42,6 @@ using std::string;
 #ifndef String
 #define String string
 #endif
-#include <stack>
 //--------------------
 #define stricmp   strcasecmp
 #define strcmpi   strcasecmp
@@ -76,17 +75,10 @@ void REMOVECR(char *line);
 #define PHASE_ERROR	         0x409
 #define FILE_ERROR           0x40A
 #define MACRO_NEST           0x40B
-#define NO_IF                0x40C
-#define NO_WHILE             0x40D
-#define NO_REPEAT            0x40E
-#define NO_FOR               0x40F
-#define ENDI_EXPECTED        0x410
-#define ENDW_EXPECTED        0x411
-#define ENDF_EXPECTED        0x412
-#define REPEAT_EXPECTED      0x413
+#define REPT_NO_ENDR         0x40C
+#define ENDR_NO_REPT         0x40D
+#define REPT_INVALID_LINE    0x40E
 #define LABEL_ERROR          0x414
-#define NO_DBLOOP            0x415
-#define DBLOOP_EXPECTED      0x416
 #define BAD_BITFIELD         0x417
 #define ILLEGAL_SYMBOL       0x418
 #define EXCEPTION            0x999
@@ -125,8 +117,6 @@ void REMOVECR(char *line);
 #define ODD_ADDRESS	         0x105
 #define END_MISSING          0x106
 #define ADDRESS_MISSING      0x107
-#define THEN_EXPECTED        0x108
-#define DO_EXPECTED          0x109
 #define FORWARD_REF          0x10A
 #define LABEL_TOO_LONG       0x10B
 #define SEVERITY	         0xF00
@@ -261,7 +251,6 @@ extern bool CEXflag;	       // True is Constants are to be EXpanded
 extern bool BITflag;           // True to assemble bitfield instructions
 extern bool CREflag;           // true adds symbol table to listing
 extern bool MEXflag;           // true expands macro calls in listing
-extern bool SEXflag;           // true expands structured code in listing
 extern bool WARflag;           // true shows Warnings during assembly
 extern bool noFileName;        // true indicates no name for current source file
 extern bool optimize;		   // True enables optimizations

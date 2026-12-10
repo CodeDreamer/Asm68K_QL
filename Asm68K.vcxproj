@@ -145,7 +145,6 @@
     <ClCompile Include="OBJECT.CPP" />
     <ClCompile Include="OPPARSE.CPP" />
     <ClCompile Include="path.cpp" />
-    <ClCompile Include="STRUCTURED.CPP" />
     <ClCompile Include="SYMBOL.CPP" />
   </ItemGroup>
   <ItemGroup>

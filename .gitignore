@@ -1,0 +1,25 @@
+# Visual Studio
+.vs/
+*.vcxproj.user
+*.suo
+*.user
+*.VC.db
+*.VC.opendb
+*.ipch
+
+# MSBuild output
+x64/
+Win32/
+Debug/
+Release/
+[Aa][Rr][Mm]64/
+
+# Makefile build (Linux/macOS)
+asy68k
+*.o
+
+# Assembler test outputs
+*.L68
+*.S68
+*.bin
+*.sym

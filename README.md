@@ -26,6 +26,8 @@ Changes compared to the original Easy68K-derived code:
 - Added NOP directive to align addresses (same syntax as the Metacomco assembler for the QL).
 - Added SIZE directive to specify data space for the QL executable.
 - Code is now relocatable by default (use `org` to switch to absolute addressing).
+- Added Devpac-style `REPT count` ... `ENDR` to repeat a block of lines. Blocks can be nested and used inside macros. The count must be defined before the REPT.
+- Removed Easy68K's structured-code statements (IF/ELSE/ENDI, WHILE, REPEAT/UNTIL, FOR, DBLOOP).
 
 ## Poor-man linking
 The assembler should be able to generate object files for later linking with Easy68K, but I have not tested that.  

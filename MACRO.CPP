@@ -61,11 +61,12 @@ extern bool skipCond;           // true skips lines in macro
 extern bool printCond;          // true to print condition on listing line
 extern int nestLevel;           // nesting level of conditional directives
 extern bool skipCreateCode;     // true to skip calling createCode during macro processing
+extern int reptReplayLevel;     // > 0 while a REPT block is being assembled
 
 int macroFP;                    // location of current macro in tmpFile
 const int MAC_SIZE = 512;       // maximun size of macro line
 int macroNestLevel;             // count nested macro calls
-char lineIdent[MACRO_NEST_LIMIT+2];  // "mmm" used to identify macro in listing + 1 for 's' when structured code is called from macro and +1 for '\0'
+char lineIdent[MACRO_NEST_LIMIT+1];  // "mmm" used to identify macro in listing, +1 for '\0'
 bool noENDM;                    // set true if no ENDM in macro
 
 //--------------------------------------------------------
@@ -233,6 +234,11 @@ int asmMacro(int size, char *label, char *arg, int *errorPtr)
           }
         }
 
+        if (reptReplayLevel > 0) {      // the next line is in the REPT block, not inFile
+          NEWERROR(*errorPtr, REPT_INVALID_LINE);
+          macroNestLevel--;               // count nested macro calls
+          return NORMAL;
+        }
         if (readSourceLine(line, inFile) == NULL) {      // get next line
           NEWERROR(*errorPtr, INVALID_ARG);
           macroNestLevel--;               // count nested macro calls
@@ -398,7 +404,7 @@ int asmMacro(int size, char *label, char *arg, int *errorPtr)
     }
 
     if(!noENDM)                 // if no missing ENDM errors
-      assemble(line,&error);    // this supports structured statements in macros
+      assemble(line,&error);    // assemble the expanded macro line
 
     macroFP = tempFP;       // restore macroFP
     fseek(tmpFile, macroFP, SEEK_SET);      // position tmpFile to previous spot *ck 12-1-2005

@@ -57,7 +57,6 @@ extern char buffer[256];  //ck used to form messages for display in windows
 extern unsigned int startAddress;      // starting address of program
 extern bool CREflag;    // true adds symbol table to listing
 extern bool MEXflag;    // true expands macros
-extern bool SEXflag;    // true expands structured code
 extern bool WARflag;    // true displays warnings
 extern bool CEXflag;    // true expands constants
 extern bool BITflag;    // True to assemble bitfield instructions
@@ -648,10 +647,8 @@ int opt(int size, char *label, char *op, int *errorPtr)
       MEXflag = true;             // enable macro expansion
     else if ( strcmpi(option,"NOMEX") == 0)
       MEXflag = false;            // disable macro expansion
-    else if ( strcmpi(option,"SEX") == 0)
-      SEXflag = true;             // enable structured expansion
-    else if ( strcmpi(option,"NOSEX") == 0)
-      SEXflag = false;            // disable structured expansion
+    else if ( strcmpi(option,"SEX") == 0 || strcmpi(option,"NOSEX") == 0)
+      ;                           // structured code was removed; accepted for compatibility
     else if ( strcmpi(option,"WAR") == 0)
       WARflag = true;             // show warnings
     else if ( strcmpi(option,"NOWAR") == 0)

@@ -78,12 +78,6 @@ int printError(FILE *outFile, int errorCode, int lineNum)
     case ADDRESS_MISSING:
       sprintf(buffer, "WARNING: Address expected\n");
       break;
-    case THEN_EXPECTED:
-      sprintf(buffer, "WARNING: THEN expected\n");
-      break;
-    case DO_EXPECTED:
-      sprintf(buffer, "WARNING: DO expected\n");
-      break;
     case FORWARD_REF:
       sprintf(buffer, "WARNING: Forward reference may cause 'Symbol value differs...' error\n");
       break;
@@ -202,38 +196,17 @@ int printError(FILE *outFile, int errorCode, int lineNum)
     case MACRO_NEST:    // possible recursive macro call
       sprintf(buffer, "ERROR: Nested Macro calls are too many levels deep\n");
       break;
-    case NO_IF:
-      sprintf(buffer, "ERROR: No matching IF statement was found\n");
-      break;
-    case NO_WHILE:
-      sprintf(buffer, "ERROR: No matching WHILE statement was found\n");
-      break;
-    case NO_REPEAT:
-      sprintf(buffer, "ERROR: No matching REPEAT statement was found\n");
-      break;
-    case NO_DBLOOP:
-      sprintf(buffer, "ERROR: No matching DBLOOP statement was found\n");
-      break;
-    case NO_FOR:
-      sprintf(buffer, "ERROR: No matching FOR statement was found\n");
-      break;
-    case ENDI_EXPECTED:
-      sprintf(buffer, "ERROR: IF without ENDI\n");
-      break;
-    case ENDW_EXPECTED:
-      sprintf(buffer, "ERROR: WHILE without ENDW\n");
-      break;
-    case ENDF_EXPECTED:
-      sprintf(buffer, "ERROR: FOR without ENDF\n");
-      break;
-    case REPEAT_EXPECTED:
-      sprintf(buffer, "ERROR: UNTIL without REPEAT\n");
-      break;
-    case DBLOOP_EXPECTED:
-      sprintf(buffer, "ERROR: UNLESS without DBLOOP\n");
-      break;
     case LABEL_ERROR:
       sprintf(buffer, "ERROR: Label is not allowed\n");
+      break;
+    case REPT_NO_ENDR:
+      sprintf(buffer, "ERROR: REPT without ENDR\n");
+      break;
+    case ENDR_NO_REPT:
+      sprintf(buffer, "ERROR: ENDR without REPT\n");
+      break;
+    case REPT_INVALID_LINE:
+      sprintf(buffer, "ERROR: Not allowed inside a REPT block\n");
       break;
     case BAD_BITFIELD:
       sprintf(buffer, "ERROR: Invalid bitfield\n");
